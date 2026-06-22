@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Трекер</title>
+<link rel="manifest" href='data:application/manifest+json,{"name":"Трекер дня","short_name":"Трекер","start_url":".","display":"standalone","background_color":"%230f172a","theme_color":"%230f172a","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 192 192%22%3E%3Crect width=%22192%22 height=%22192%22 rx=%2240%22 fill=%22%230ea5e9%22/%3E%3Ctext x=%2296%22 y=%22130%22 font-size=%22110%22 text-anchor=%22middle%22%3E%E2%9C%85%3C/text%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}'>
+<style>
+  :root{
+    --bg:#0f172a; --bg2:#1e293b; --card:#1e293b; --card2:#273449;
+    --txt:#e2e8f0; --muted:#94a3b8; --line:#334155;
+    --accent:#0ea5e9; --ok:#22c55e; --ok-bg:#14361f;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    background:var(--bg); color:var(--txt);
+    font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    -webkit-text-size-adjust:100%;
+  }
+  header{
+    position:sticky; top:0; z-index:10; background:var(--bg);
+    padding:14px 16px 8px; border-bottom:1px solid var(--line);
+  }
+  .row{display:flex; align-items:center; gap:10px;}
+  .nav{justify-content:space-between;}
+  .nav button{
+    background:var(--card); color:var(--txt); border:1px solid var(--line);
+    border-radius:12px; padding:10px 16px; font-size:18px; cursor:pointer;
+  }
+  .nav .date{font-weight:600; font-size:17px; text-align:center; line-height:1.2;}
+  .nav .date small{display:block; color:var(--muted); font-weight:400; font-size:12px;}
+  .tabs{display:flex; gap:6px; margin-top:10px; background:var(--bg2); padding:4px; border-radius:12px;}
+  .tabs button{
+    flex:1; border:0; background:transparent; color:var(--muted);
+    padding:9px; border-radius:9px; font-size:15px; font-weight:600; cursor:pointer;
+  }
+  .tabs button.active{background:var(--accent); color:#fff;}
+  main{padding:14px 16px 90px;}
+
+  /* --- TODAY --- */
+  .item{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:14px 16px; margin-bottom:12px;
+  }
+  .item.done{border-color:var(--ok); background:var(--ok-bg);}
+  .item .top{display:flex; align-items:center; gap:12px;}
+  .item .name{flex:1; font-size:16px; font-weight:600;}
+  .item .hint{color:var(--muted); font-size:13px; margin-top:2px; font-weight:400;}
+  .check{
+    width:46px; height:46px; flex:none; border-radius:50%;
+    border:2px solid var(--line); background:var(--card2);
+    font-size:24px; color:transparent; cursor:pointer; transition:.12s;
+  }
+  .check.on{background:var(--ok); border-color:var(--ok); color:#fff;}
+  .numwrap{display:flex; align-items:center; gap:8px;}
+  .numwrap input{
+    width:96px; text-align:right; font-size:20px; font-weight:600;
+    background:var(--card2); color:var(--txt); border:1px solid var(--line);
+    border-radius:12px; padding:10px 12px;
+  }
+  .numwrap input:focus{outline:none; border-color:var(--accent);}
+  .unit{color:var(--muted); font-size:15px; width:34px;}
+  .wins{display:flex; flex-direction:column; gap:8px; margin-top:12px;}
+  .winrow{display:flex; align-items:center; gap:10px;}
+  .winval{flex:1; text-align:center; font-size:18px; font-weight:700; background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:10px;}
+  .stp{width:46px; height:46px; flex:none; border-radius:12px; border:1px solid var(--line); background:var(--card2); color:var(--txt); font-size:22px; cursor:pointer;}
+  .rm{width:40px; height:46px; flex:none; border-radius:12px; border:1px solid var(--line); background:transparent; color:var(--muted); font-size:15px; cursor:pointer;}
+  .addwin{margin-top:10px; width:100%; padding:12px; border-radius:12px; border:1px dashed var(--line); background:transparent; color:var(--accent); font-size:14px; font-weight:600; cursor:pointer;}
+
+  /* --- WEEK --- */
+  .scroll{overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--line); border-radius:14px;}
+  table{border-collapse:collapse; width:100%; font-size:13px;}
+  th,td{padding:8px 6px; text-align:center; border-bottom:1px solid var(--line); white-space:nowrap;}
+  th{color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--bg2);}
+  th.today,td.today{background:rgba(14,165,233,.12);}
+  .mname{text-align:left; position:sticky; left:0; background:var(--card); font-weight:600; min-width:120px; border-right:1px solid var(--line);}
+  thead .mname{background:var(--bg2);}
+  .agg{font-weight:700; color:var(--accent); border-left:1px solid var(--line);}
+  .yes{color:var(--ok); font-weight:700;}
+  .dot{color:var(--muted);}
+  .btns{display:flex; gap:10px; margin-top:16px;}
+  .btns button{
+    flex:1; border:0; border-radius:14px; padding:14px; font-size:15px; font-weight:700; cursor:pointer;
+  }
+  .primary{background:var(--accent); color:#fff;}
+  .ghost{background:var(--card); color:var(--txt); border:1px solid var(--line)!important;}
+  .toast{
+    position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+    background:#000d; color:#fff; padding:11px 18px; border-radius:12px; font-size:14px;
+    opacity:0; transition:.2s; pointer-events:none; z-index:50;
+  }
+  .toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<header>
+  <div class="row nav">
+    <button id="prev">‹</button>
+    <div class="date" id="dateLabel">—</div>
+    <button id="next">›</button>
+  </div>
+  <div class="tabs">
+    <button id="tabDay" class="active">Сегодня</button>
+    <button id="tabWeek">Неделя</button>
+  </div>
+</header>
+
+<main>
+  <div id="dayView"></div>
+  <div id="weekView" style="display:none;"></div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+//=================== КОНФИГ МЕТРИК ===================
+const METRICS = [
+  {id:'weight',      name:'Вес утром',                  type:'num',   unit:'кг',   agg:'avg', hint:'Взвесился — введи вес'},
+  {id:'breakfast',   name:'Белковый завтрак (творог)',  type:'check'},
+  {id:'run_am',      name:'Бег утром',                  type:'num',   unit:'км',   agg:'sum'},
+  {id:'stretch',     name:'Растяжка после бега',        type:'check'},
+  {id:'english',     name:'Английский с AI',            type:'num',   unit:'мин',  agg:'sum'},
+  {id:'pitch',       name:'Питч под запись',            type:'check'},
+  {id:'run_pm',      name:'Бег вечером',                type:'num',   unit:'км',   agg:'sum', optional:true, hint:'Пусто = не бегал'},
+  {id:'night_food',  name:'Ночная еда',                 type:'num',   unit:'ккал', agg:'sum'},
+  {id:'must',        name:'MUST',                       type:'must',  hint:'0–3 окна · шаг 30 мин'},
+];
+const DOW = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+function fmtHM(min){ const h=Math.floor(min/60), mm=min%60; if(h&&mm) return h+' ч '+mm+' м'; if(h) return h+' ч'; return mm+' м'; }
+function mustTotal(a){ return Array.isArray(a) ? a.reduce((s,n)=>s+n,0) : 0; }
+
+//=================== ХРАНИЛИЩЕ ===================
+const STORE = 'tracker_v1';
+let data = {};
+try { data = JSON.parse(localStorage.getItem(STORE)) || {}; } catch(e){ data = {}; }
+function save(){ try{ localStorage.setItem(STORE, JSON.stringify(data)); }catch(e){} }
+function get(dateKey, id){ return data[dateKey] ? data[dateKey][id] : undefined; }
+function set(dateKey, id, val){
+  if(!data[dateKey]) data[dateKey] = {};
+  if(val === '' || val === null || val === undefined) delete data[dateKey][id];
+  else data[dateKey][id] = val;
+  if(Object.keys(data[dateKey]).length === 0) delete data[dateKey];
+  save();
+}
+
+//=================== ДАТЫ ===================
+function key(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
+function mondayOf(d){ const x=new Date(d); const w=(x.getDay()+6)%7; return addDays(x,-w); }
+function sameDay(a,b){ return key(a)===key(b); }
+
+let current = new Date();   // выбранный день
+let tab = 'day';
+
+//=================== TODAY ===================
+function renderDay(){
+  const dk = key(current);
+  const el = document.getElementById('dayView');
+  el.innerHTML = '';
+  METRICS.forEach(m=>{
+    const val = get(dk, m.id);
+    const item = document.createElement('div');
+    item.className = 'item';
+    if(m.type==='check'){
+      const on = val===true;
+      if(on) item.classList.add('done');
+      item.innerHTML = `<div class="top">
+          <div>
+            <div class="name">${m.name}</div>
+            ${m.hint?`<div class="hint">${m.hint}</div>`:''}
+          </div>
+          <button class="check ${on?'on':''}">✓</button>
+        </div>`;
+      item.querySelector('.check').onclick = ()=>{ set(dk, m.id, on ? '' : true); renderDay(); };
+    } else if(m.type==='must'){
+      const arr = (Array.isArray(get(dk,m.id)) ? get(dk,m.id) : []).slice();
+      const total = mustTotal(arr);
+      if(total>0) item.classList.add('done');
+      const wins = arr.map((v,i)=>`
+        <div class="winrow">
+          <button class="stp" data-i="${i}" data-d="-30">−</button>
+          <span class="winval">${fmtHM(v)}</span>
+          <button class="stp" data-i="${i}" data-d="30">+</button>
+          <button class="rm" data-i="${i}">✕</button>
+        </div>`).join('');
+      item.innerHTML = `<div class="top">
+          <div style="flex:1">
+            <div class="name">${m.name}</div>
+            <div class="hint">${m.hint}${total?(' · всего '+fmtHM(total)):''}</div>
+          </div>
+        </div>
+        <div class="wins">${wins}</div>
+        ${arr.length<3?`<button class="addwin">+ Добавить окно</button>`:''}`;
+      const commit = ()=> set(dk, m.id, arr.length?arr:'');
+      item.querySelectorAll('.stp').forEach(b=>b.onclick=()=>{
+        const i=+b.dataset.i, d=+b.dataset.d;
+        arr[i]=Math.max(0, Math.min(600, arr[i]+d));
+        commit(); renderDay();
+      });
+      item.querySelectorAll('.rm').forEach(b=>b.onclick=()=>{
+        arr.splice(+b.dataset.i,1); commit(); renderDay();
+      });
+      const add=item.querySelector('.addwin');
+      if(add) add.onclick=()=>{ arr.push(30); commit(); renderDay(); };
+    } else {
+      const filled = val!==undefined && val!=='';
+      if(filled && !m.optional) item.classList.add('done');
+      item.innerHTML = `<div class="top">
+          <div style="flex:1">
+            <div class="name">${m.name}</div>
+            ${m.hint?`<div class="hint">${m.hint}</div>`:''}
+          </div>
+          <div class="numwrap">
+            <input type="text" inputmode="decimal" value="${filled?val:''}" placeholder="—">
+            <span class="unit">${m.unit}</span>
+          </div>
+        </div>`;
+      const inp = item.querySelector('input');
+      const commit = ()=>{
+        let v = inp.value.trim().replace(',','.');
+        if(v===''){ set(dk,m.id,''); }
+        else { const n=parseFloat(v); if(!isNaN(n)) set(dk,m.id,n); }
+        renderDay();
+      };
+      inp.addEventListener('blur', commit);
+      inp.addEventListener('change', commit);
+    }
+    el.appendChild(item);
+  });
+}
+
+//=================== WEEK ===================
+function aggregate(m, days){
+  if(m.type==='must'){
+    let sum=0, dc=0;
+    days.forEach(d=>{ const t=mustTotal(get(key(d),m.id)); if(t>0){ sum+=t; dc++; } });
+    return sum===0 ? '—' : fmtHM(sum)+' ('+dc+'д)';
+  }
+  const vals = days.map(d=>get(key(d), m.id)).filter(v=>v!==undefined && v!=='');
+  if(m.type==='check'){ return vals.filter(v=>v===true).length + '/7'; }
+  const nums = vals.map(Number).filter(n=>!isNaN(n));
+  if(nums.length===0) return '—';
+  if(m.agg==='avg'){ const a=nums.reduce((s,n)=>s+n,0)/nums.length; return 'ср ' + (Math.round(a*10)/10) + ' ' + m.unit; }
+  const sum = Math.round(nums.reduce((s,n)=>s+n,0)*10)/10;
+  if(m.optional) return sum + ' ' + m.unit + ' ('+nums.length+'д)';
+  return sum + ' ' + m.unit;
+}
+function cellText(m, dk){
+  const v = get(dk, m.id);
+  if(m.type==='must'){ const t=mustTotal(v); return t>0 ? t : '<span class="dot">·</span>'; }
+  if(m.type==='check') return v===true ? '<span class="yes">✓</span>' : '<span class="dot">·</span>';
+  if(v===undefined || v==='') return '<span class="dot">·</span>';
+  return v;
+}
+function weekDays(){ const mon = mondayOf(current); return [0,1,2,3,4,5,6].map(i=>addDays(mon,i)); }
+
+function renderWeek(){
+  const days = weekDays();
+  const todayKey = key(new Date());
+  let th = '<th class="mname">Привычка</th>';
+  days.forEach(d=>{
+    const t = key(d)===todayKey ? ' today':'';
+    th += `<th class="${t.trim()}">${DOW[(d.getDay()+6)%7]}<br><small>${d.getDate()}</small></th>`;
+  });
+  th += '<th class="agg">Итог</th>';
+
+  let rows='';
+  METRICS.forEach(m=>{
+    let r = `<td class="mname">${m.name}</td>`;
+    days.forEach(d=>{
+      const t = key(d)===todayKey ? ' today':'';
+      r += `<td class="${t.trim()}">${cellText(m,key(d))}</td>`;
+    });
+    r += `<td class="agg">${aggregate(m,days)}</td>`;
+    rows += `<tr>${r}</tr>`;
+  });
+
+  document.getElementById('weekView').innerHTML = `
+    <div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="btns">
+      <button class="primary" id="csv">⬇ Скачать CSV</button>
+      <button class="ghost" id="copy">📋 Скопировать</button>
+    </div>`;
+  document.getElementById('csv').onclick = exportCSV;
+  document.getElementById('copy').onclick = copyText;
+}
+
+//=================== ЭКСПОРТ ===================
+function csvVal(m, dk){
+  const v = get(dk, m.id);
+  if(m.type==='must'){ const t=mustTotal(v); return t>0 ? t : ''; }
+  if(m.type==='check') return v===true ? '✓' : '';
+  if(v===undefined || v==='') return '';
+  return String(v).replace('.', ',');   // десятичная запятая для Excel
+}
+function weekTitle(){
+  const days = weekDays();
+  const a=days[0], b=days[6];
+  return `${a.getDate()} ${MONTHS[a.getMonth()]} – ${b.getDate()} ${MONTHS[b.getMonth()]} ${b.getFullYear()}`;
+}
+function exportCSV(){
+  const days = weekDays();
+  const sep=';';
+  let rows = [];
+  rows.push(['Неделя: '+weekTitle()].join(sep));
+  let head = ['Привычка'].concat(days.map(d=>DOW[(d.getDay()+6)%7]+' '+d.getDate())).concat(['Итог']);
+  rows.push(head.join(sep));
+  METRICS.forEach(m=>{
+    let line = [m.name];
+    days.forEach(d=> line.push(csvVal(m,key(d))) );
+    line.push(aggregate(m,days).replace('.',','));
+    rows.push(line.join(sep));
+  });
+  const csv = '﻿' + rows.join('\r\n');   // BOM -> кириллица в Excel
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  const mon = mondayOf(current);
+  a.href = URL.createObjectURL(blob);
+  a.download = 'otchet_' + key(mon) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Файл CSV сохранён');
+}
+function copyText(){
+  const days = weekDays();
+  let lines = ['📊 Отчёт за неделю', weekTitle(), ''];
+  METRICS.forEach(m=> lines.push('• '+m.name+': '+aggregate(m,days)) );
+  const text = lines.join('\n');
+  if(navigator.clipboard){ navigator.clipboard.writeText(text).then(()=>toast('Скопировано')); }
+  else { toast('Не удалось'); }
+}
+
+//=================== UI ===================
+function updateDateLabel(){
+  if(tab==='day'){
+    const t = sameDay(current, new Date()) ? 'Сегодня · ' : '';
+    document.getElementById('dateLabel').innerHTML =
+      `${t}${current.getDate()} ${MONTHS[current.getMonth()]}<small>${DOW[(current.getDay()+6)%7]}</small>`;
+  } else {
+    document.getElementById('dateLabel').innerHTML = `Неделя<small>${weekTitle()}</small>`;
+  }
+}
+function render(){
+  updateDateLabel();
+  document.getElementById('dayView').style.display = tab==='day'?'block':'none';
+  document.getElementById('weekView').style.display = tab==='week'?'block':'none';
+  document.getElementById('tabDay').classList.toggle('active', tab==='day');
+  document.getElementById('tabWeek').classList.toggle('active', tab==='week');
+  if(tab==='day') renderDay(); else renderWeek();
+}
+document.getElementById('prev').onclick = ()=>{ current = addDays(current, tab==='day'?-1:-7); render(); };
+document.getElementById('next').onclick = ()=>{ current = addDays(current, tab==='day'? 1: 7); render(); };
+document.getElementById('tabDay').onclick = ()=>{ tab='day'; render(); };
+document.getElementById('tabWeek').onclick = ()=>{ tab='week'; render(); };
+
+let toastT;
+function toast(msg){
+  const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'), 2000);
+}
+
+render();
+</script>
+</body>
+</html>
