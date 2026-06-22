@@ -222,12 +222,13 @@ function renderDay(){
           </div>
         </div>`;
       const inp = item.querySelector('input');
-      const commit = ()=>{
+      const saveOnly = ()=>{                       // сохраняем на каждый ввод, БЕЗ перерисовки (чтобы не терять фокус)
         let v = inp.value.trim().replace(',','.');
         if(v===''){ set(dk,m.id,''); }
         else { const n=parseFloat(v); if(!isNaN(n)) set(dk,m.id,n); }
-        renderDay();
       };
+      const commit = ()=>{ saveOnly(); renderDay(); };
+      inp.addEventListener('input', saveOnly);     // мгновенное сохранение
       inp.addEventListener('blur', commit);
       inp.addEventListener('change', commit);
     }
@@ -286,9 +287,18 @@ function renderWeek(){
     <div class="btns">
       <button class="primary" id="csv">⬇ Скачать CSV</button>
       <button class="ghost" id="copy">📋 Скопировать</button>
-    </div>`;
+    </div>
+    <div class="btns">
+      <button class="ghost" id="backup">💾 Бэкап данных</button>
+      <button class="ghost" id="restore">📥 Восстановить</button>
+    </div>
+    <input type="file" id="restoreFile" accept="application/json,.json" style="display:none">`;
   document.getElementById('csv').onclick = exportCSV;
   document.getElementById('copy').onclick = copyText;
+  document.getElementById('backup').onclick = exportBackup;
+  const rf = document.getElementById('restoreFile');
+  document.getElementById('restore').onclick = ()=> rf.click();
+  rf.onchange = importBackup;
 }
 
 //=================== ЭКСПОРТ ===================
@@ -333,6 +343,40 @@ function copyText(){
   const text = lines.join('\n');
   if(navigator.clipboard){ navigator.clipboard.writeText(text).then(()=>toast('Скопировано')); }
   else { toast('Не удалось'); }
+}
+
+//=================== БЭКАП / ВОССТАНОВЛЕНИЕ ===================
+function exportBackup(){
+  const payload = { app:'daily-tracker', version:1, exported:key(new Date()), data:data };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'tracker_backup_' + key(new Date()) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Бэкап сохранён в файл');
+}
+function importBackup(e){
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const obj = JSON.parse(reader.result);
+      const incoming = obj && obj.data ? obj.data : obj;   // принимаем и весь payload, и «голые» данные
+      if(typeof incoming !== 'object' || incoming===null) throw 0;
+      let added = 0;
+      // объединяем: дни из файла дополняют/перезаписывают локальные
+      Object.keys(incoming).forEach(dk=>{
+        data[dk] = Object.assign({}, data[dk], incoming[dk]);
+        added++;
+      });
+      save();
+      render();
+      toast('Восстановлено дней: ' + added);
+    }catch(err){ toast('Не удалось прочитать файл'); }
+    e.target.value = '';   // позволяем выбрать тот же файл снова
+  };
+  reader.readAsText(file);
 }
 
 //=================== UI ===================
